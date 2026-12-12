@@ -1,0 +1,20 @@
+package: community.lazycat.app.mediaryscout
+version: "2026.11.29"
+name: Mediary Scout
+description: "Agent-driven media library for your own cloud drives: search, transfer and verify movies, shows and anime."
+min_os_version: "1.5.0"
+homepage: https://github.com/fancydirty/mediary-scout
+author: fancydirty
+license: 0BSD
+permissions:
+  required:
+    - net.internet
+  optional:
+    - net.lan
+locales:
+  zh:
+    name: 巡影 · Mediary Scout
+    description: 给自己网盘用的 agent 驱动媒体库：说片名就自动搜索、转存、验证落盘，还自带虚拟 Emby 供播放器直连。
+  en:
+    name: Mediary Scout
+    description: "Agent-driven media library for your own cloud drives: search, transfer and verify movies, shows and anime."

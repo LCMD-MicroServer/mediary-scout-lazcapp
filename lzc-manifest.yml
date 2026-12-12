@@ -1,0 +1,80 @@
+usage: |
+  巡影 · Mediary Scout 是给自己网盘用的 agent 驱动媒体库：
+  说一句要哪部电影/剧/番，agent 自己去搜资源，挑最合适的转存进你的网盘
+  （夸克 / UC / 115 / 光鸭 / 123 / 天翼），转完还会读回来确认真到了，
+  之后缺哪集还会接着补。内置零扫库虚拟 Emby，播放器直连即可观看。
+
+  首次使用：
+  1. 打开应用，进入「设置」，按提示扫码/粘贴 token 连接你的网盘。
+  2. 在「设置」里配置 AI 模型（可选，留空使用内置免费模型池）。
+  3. 回到首页搜索片名，点「获取」即可。
+
+  说明：
+  - 应用自带账号体系，直接对外开放由应用自己的登录页鉴权，所以使用 public_path。
+  - 对应上游 Docker 部署：web（Next.js + 进程内 worker）+ Postgres + PanSou。
+  - 数据保存在 /lzcapp/var/data 与 /lzcapp/var/postgres，卸载应用会一并删除，请定期备份。
+  - 请勿把应用端口直接暴露到公网；如需远程访问，请使用平台域名或隧道。
+
+application:
+  subdomain: mediaryscout
+  multi_instance: false
+  public_path:
+    - /
+  upstreams:
+    - location: /
+      backend: http://web:3000/
+
+services:
+  web:
+    # 由本仓库镜像工作流从 fancydirty/mediary-scout 构建并推送到 GHCR，
+    # 再由 LazyCat Action 根据上游版本自动更新此 tag。
+    image: ghcr.io/lcmd-microserver/mediary-scout:2026.11.29
+    depends_on:
+      - postgres
+      - pansou
+    environment:
+      - MEDIA_TRACK_POSTGRES_URL=postgres://mediatrack:mediatrack@postgres:5432/mediatrack
+      - PANSOU_BASE_URL=http://pansou
+      - MEDIA_TRACK_SEARCH_PROVIDER=tmdb
+      - MEDIA_TRACK_WORKFLOW_ADAPTER=pansou
+      - MEDIA_TRACK_STORAGE_ADAPTER=115
+      - MEDIA_TRACK_AGENT_ADAPTER=vercel-ai
+      - MEDIA_TRACK_DEMO_SEED=0
+      - MEDIA_TRACK_DATA_DIR=/app/data
+      - TZ=Asia/Shanghai
+    binds:
+      - /lzcapp/var/data:/app/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  postgres:
+    image: docker.1ms.run/library/postgres:16-alpine
+    environment:
+      - POSTGRES_DB=mediatrack
+      - POSTGRES_USER=mediatrack
+      - POSTGRES_PASSWORD=mediatrack
+      - PGUSER=mediatrack
+    binds:
+      - /lzcapp/var/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U mediatrack -d mediatrack
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  pansou:
+    image: ghcr.io/fish2018/pansou-web:latest
+    environment:
+      - ENABLED_PLUGINS=labi,zhizhen,shandian,duoduo,muou,wanou,hunhepan,jikepan,panwiki,pansearch,panta,qupansou,hdr4k,pan666,susu,xuexizhinan,panyq,ouge,huban,cyg,erxiao,miaoso,fox4k,pianku,clmao,wuji,cldi,xiaozhang,libvio,leijing,xb6v,xys,ddys,hdmoli,clxiong,jutoushe,sdso,xiaoji,xdyh,melost,bixin,djgou,nyaa,xinjuc,aikanzy,qupanshe,xdpan,discourse,yunsou,ahhhhfs,nsgame,quark4k,quarksoo,sousou,ash,feikuai,kkmao,alupan,ypfxw,mikuclub,daishudj,dyyj,meitizy,jsnoteclub,mizixing,lou1,yiove,zxzj,qingying,kkv
+      - CHANNELS=tgsearchers4,Aliyun_4K_Movies,bdbdndn11,yunpanx,bsbdbfjfjff,yp123pan,sbsbsnsqq,yunpanxunlei,tianyifc,BaiduCloudDisk,txtyzy,peccxinpd,gotopan,PanjClub,kkxlzy,baicaoZY,MCPH01,MCPH02,MCPH03,bdwpzhpd,ysxb48,jdjdn1111,yggpan,MCPH086,zaihuayun,Q66Share,ucwpzy,shareAliyun,alyp_1,dianyingshare,Quark_Movies,XiangxiuNBB,ydypzyfx,ucquark,xx123pan,yingshifenxiang123,zyfb123,tyypzhpd,tianyirigeng,cloudtianyi,hdhhd21,Lsp115,oneonefivewpfx,qixingzhenren,taoxgzy,Channel_Shares_115,tyysypzypd,vip115hot,wp123zy,yunpan139,yunpan189,yunpanuc,yydf_hzl,leoziyuan,Q_dongman,yoyokuakeduanju,TG654TG,WFYSFX02,QukanMovie,yeqingjie_GJG666,movielover8888_film3,Baidu_netdisk,D_wusun,FLMdongtianfudi,KaiPanshare,QQZYDAPP,rjyxfx,PikPak_Share_Channel,btzhi,newproductsourcing,cctv1211,duan_ju,QuarkFree,yunpanNB,kkdj001,xxzlzn,pxyunpanxunlei,jxwpzy,kuakedongman,liangxingzhinan,xiangnikanj,solidsexydoll,guoman4K,zdqxm,kduanju,cilidianying,CBduanju,SharePanFilms,dzsgx,BooksRealm,Oscar_4Kmovies,douerpan,baidu_yppan,Q_jilupian,Netdisk_Movies,yunpanquark,ammmziyuan,ciliziyuanku,cili8888,jzmm_123pan,Q_dianying,domgmingapk,dianying4k,q_dianshiju,tgbokee,ucshare,godupan,gokuapan
+      - NO_PROXY=localhost,127.0.0.1,pansou,postgres,web

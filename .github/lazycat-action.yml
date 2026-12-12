@@ -1,0 +1,51 @@
+version: 1
+
+project:
+  root: .
+  build_config: lzc-build.yml
+  package_file: package.yml
+  output: dist/application.lpk
+  target_arch: amd64
+
+update:
+  strategy: publish
+  allow_downgrade: false
+  # 与 2fauth-lzcapp 相同：以 GHCR 上由本仓库构建的上游镜像 tag 作为版本来源，
+  # 镜像出现新的 x.y.z tag 时自动提升 package.yml 版本并重建 LPK。
+  version_source:
+    type: image
+    image: mediary-scout
+
+build:
+  toolchains: []
+  run_buildscript: false
+
+images:
+  - id: mediary-scout
+    target: service
+    service: web
+    # 由 .github/workflows/lazycat.yml 的 image 作业从
+    # fancydirty/mediary-scout 的 Dockerfile 构建并推送。
+    source: ghcr.io/lcmd-microserver/mediary-scout
+    channel: stable
+    sort: semver
+    # 上游发布 tag 形如 v2026.11.29；镜像 tag 去掉 v 后推送为 2026.11.29。
+    tag_regex: '^\d+\.\d+\.\d+$'
+    delivery:
+      mode: mirror
+      require_digest_match: true
+
+release:
+  use_github_release_notes: true
+  github_repository: fancydirty/mediary-scout
+  store_changelog_format: plain
+
+stores:
+  official:
+    enabled: false
+  private:
+    enabled: false
+    name: 巡影 · Mediary Scout
+    skip_if_version_exists: true
+    # 需要发布到私有商店时改为 true，并在仓库 Secrets 中配置
+    # APPSTORE_URL / APPSTORE_TOKEN / APP_ID / PRIVATE_STORE_GROUP_CODES。

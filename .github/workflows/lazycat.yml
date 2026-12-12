@@ -1,0 +1,106 @@
+name: Build Mediary Scout LPK
+
+on:
+  schedule:
+    # 每天检查上游 fancydirty/mediary-scout 是否有新版本
+    - cron: "23 19 * * *"
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+  pull-requests: write
+
+concurrency:
+  group: mediary-scout-lpk
+  cancel-in-progress: false
+
+jobs:
+  # 上游没有发布容器镜像，这里从其 Dockerfile 构建 linux/amd64 镜像并推送到 GHCR，
+  # 供 lazycat-action 以 image 版本来源自动发现与镜像到懒猫源。
+  image:
+    name: Build upstream image
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Resolve latest upstream release tag
+        id: resolve
+        run: |
+          set -euo pipefail
+          tag="$(git ls-remote --tags --refs https://github.com/fancydirty/mediary-scout 'v*' \
+            | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -n1)"
+          if [ -z "$tag" ]; then
+            echo "::error::no upstream release tag found"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "Building $tag"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Check whether image tag already exists
+        id: check
+        run: |
+          set -euo pipefail
+          image="ghcr.io/lcmd-microserver/mediary-scout:${{ steps.resolve.outputs.version }}"
+          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "$image already exists, skip build"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and push upstream image
+        if: steps.check.outputs.exists != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: https://github.com/fancydirty/mediary-scout.git#${{ steps.resolve.outputs.tag }}
+          file: Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          labels: |
+            org.opencontainers.image.source=https://github.com/LCMD-MicroServer/mediary-scout-lazcapp
+            org.opencontainers.image.licenses=0BSD
+          build-args: |
+            DOCKER_MIRROR=docker.1ms.run
+            NPM_REGISTRY=https://registry.npmmirror.com
+            GIT_SHA=${{ steps.resolve.outputs.version }}
+          tags: |
+            ghcr.io/lcmd-microserver/mediary-scout:${{ steps.resolve.outputs.version }}
+            ghcr.io/lcmd-microserver/mediary-scout:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  lazycat:
+    name: Publish LPK
+    needs: image
+    uses: ca-x/lazycat-github-action/.github/workflows/lazycat.yml@v1
+    with:
+      operation: auto
+      config: .github/lazycat-action.yml
+      versioned-release-asset: true
+    secrets:
+      # 让 Action 能查询/拉取 GHCR 上的私有镜像并镜像到懒猫源
+      REGISTRY: ghcr.io
+      REGISTRY_USERNAME: ${{ github.actor }}
+      REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+      # 私有商店（在 lazycat-action.yml 中启用后需要）
+      APPSTORE_URL: ${{ secrets.APPSTORE_URL }}
+      APPSTORE_TOKEN: ${{ secrets.APPSTORE_TOKEN }}
+      APP_ID: ${{ secrets.APP_ID }}
+      PRIVATE_STORE_GROUP_CODES: ${{ secrets.PRIVATE_STORE_GROUP_CODES }}
