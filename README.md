@@ -58,8 +58,10 @@ images:
 
 1. 推送仓库到 `LCMD-MicroServer/mediary-scout-lazcapp`；
 2. 打开 Actions，手动运行一次 **Build Mediary Scout LPK**，生成首个 GHCR 镜像与 LPK；
-3. 如 GHCR 包为私有（默认），CI 会用 `GITHUB_TOKEN` 登录，无需额外配置；
-   若要允许他人直接拉取镜像，可在包设置中改为 Public。
+3. 因为 `delivery.mode: mirror` 通过 `ghcr.1ms.run` 匿名拉取镜像，GHCR 包必须是公开的：
+   - 首次构建后在 `ghcr.io/lcmd-microserver/mediary-scout` 的包设置里改为 **Public**；
+   - 或把组织的默认包可见性设为 Public；
+   - 也可配置一个带 `packages: write` 权限的 `GHCR_PAT` Secret，工作流会自动把包设为 Public。
 
 ## 本地构建
 

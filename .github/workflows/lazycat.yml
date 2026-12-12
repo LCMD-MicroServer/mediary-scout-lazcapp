@@ -27,6 +27,8 @@ jobs:
     outputs:
       tag: ${{ steps.resolve.outputs.tag }}
       version: ${{ steps.resolve.outputs.version }}
+    env:
+      GHCR_PAT: ${{ secrets.GHCR_PAT }}
     steps:
       - name: Resolve latest upstream release tag
         id: resolve
@@ -85,6 +87,18 @@ jobs:
             ghcr.io/lcmd-microserver/mediary-scout:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # mirror 交付通过 ghcr.1ms.run 匿名拉取镜像，因此包需要是公开的。
+      # 若仓库配置了有 packages:write 权限的 GHCR_PAT，则自动把包设为 public；
+      # 否则请在 GHCR 包设置里手动改为 Public（或把组织默认包可见性设为 Public）。
+      - name: Make GHCR package public (optional)
+        if: ${{ env.GHCR_PAT != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GHCR_PAT }}
+        run: |
+          gh api --method PATCH \
+            "/orgs/${{ github.repository_owner }}/packages/container/mediary-scout" \
+            -f visibility=public
 
   lazycat:
     name: Publish LPK
