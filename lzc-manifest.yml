@@ -27,8 +27,9 @@ application:
 services:
   web:
     # 由本仓库镜像工作流从 fancydirty/mediary-scout 构建并推送到 GHCR，
-    # 再由 LazyCat Action 根据上游版本自动更新此 tag。
-    image: ghcr.io/lcmd-microserver/mediary-scout:2026.11.29
+    # 再由 LazyCat Action 根据上游版本自动更新此 tag；运行时经 ghcr.1ms.run 镜像拉取。
+    # upstream: ghcr.io/lcmd-microserver/mediary-scout:2026.11.29
+    image: ghcr.1ms.run/lcmd-microserver/mediary-scout:2026.11.29
     depends_on:
       - postgres
       - pansou

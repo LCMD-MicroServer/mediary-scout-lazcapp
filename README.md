@@ -47,12 +47,22 @@ images:
     tag_regex: '^\d+\.\d+\.\d+$'
     delivery:
       mode: mirror
-      require_digest_match: true
+      require_digest_match: false
 ```
 
 - `version_source.type: image`：从镜像 tag 探测新版本；
 - `sort: semver` + `tag_regex`：只接受 `x.y.z` 形式，忽略 `latest`；
-- `delivery.mode: mirror`：把镜像镜像到 `registry.lazycat.cloud`，LPK 内引用镜像源。
+- `delivery.mode: mirror`：把运行时镜像引用写成 `ghcr.1ms.run/<repo>:<tag>`
+  （GHCR 的国内加速镜像），LPK 内引用该地址；
+- `require_digest_match: false`：定时任务走 `check` 流程。若为 `true`，会要求
+  GitHub 托管 Runner 访问 `ghcr.1ms.run` 校验 digest，而该加速站在 Runner 上
+  不稳定，会导致定时自动更新在 `Run LazyCat automation` 失败
+  （`MIRROR_VERIFICATION_FAILED`）。版本 tag（`x.y.z`）不可变，关闭后 `check`
+  只查询 `ghcr.io`，不再依赖 Runner 触达加速站。
+
+`lzc-manifest.yml` 里 `web.image` 使用 `ghcr.1ms.run/...`，并在其上方保留
+`# upstream: ghcr.io/...` 注释；Action 依靠该注释判断上游来源，避免每次 check
+都当作“镜像地址变更”重新发布。不要把该注释删掉。
 
 ## 首次发布前
 

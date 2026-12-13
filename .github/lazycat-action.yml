@@ -33,7 +33,13 @@ images:
     tag_regex: '^\d+\.\d+\.\d+$'
     delivery:
       mode: mirror
-      require_digest_match: true
+      # 定时 update 走 check 流程。require_digest_match: true 会要求 GitHub 托管
+      # Runner 实际访问 ghcr.1ms.run 校验镜像 digest，而该国内加速站在 Runner 上
+      # 不稳定/不可达，导致定时任务在 "Run LazyCat automation" 失败
+      # （MIRROR_VERIFICATION_FAILED）。上游版本 tag（x.y.z）本身不可变，这里关闭
+      # digest 校验：check 只查询 ghcr.io，运行时的 ghcr.1ms.run 引用仍由模板生成，
+      # 不再依赖 Runner 触达加速站。
+      require_digest_match: false
 
 release:
   use_github_release_notes: true
